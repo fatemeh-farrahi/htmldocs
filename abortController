@@ -1,0 +1,61 @@
+import { useState, useEffect, useRef } from "react";
+
+export default function Search() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const currentId = ++requestId.current;
+
+    if (!query.trim()) {
+      setResults([]);
+      return;
+    }
+
+    async function fetchResults() {
+      try {
+        const response = await fetch(
+          `/api/search?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (
+          currentId === requestId.current &&
+          !controller.signal.aborted
+        ) {
+          setResults(data);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error(error);
+        }
+      }
+    }
+
+    fetchResults();
+
+    return () => controller.abort();
+  }, [query]);
+
+  return (
+    <div>
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search..."
+      />
+
+      {results.map((item) => (
+        <div key={item.id}>{item.name}</div>
+      ))}
+    </div>
+  );
+}
